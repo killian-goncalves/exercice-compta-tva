@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contrôle d'un journal de 15 factures - Mobilis Bureau</title>
+<style>
+:root{
+  color-scheme:light;
+  --fond:#f3f5f4; --feuille:#ffffff; --encre:#1d2b2a; --doux:#566664;
+  --trait:#d3dbd9; --trait-fort:#8fa09d; --accent:#17594f; --accent-pale:#e4efec;
+  --rouge:#b3261e; --rouge-pale:#fcefed; --ambre:#7a5200; --ambre-pale:#fbf3df;
+  --police:Seravek,"Segoe UI","Gill Sans Nova",Ubuntu,Calibri,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--fond);color:var(--encre);font:16px/1.55 var(--police)}
+main{max-width:1180px;margin:0 auto;padding:32px 24px 48px}
+h1{font-size:1.9rem;line-height:1.2;margin:0 0 6px;text-wrap:balance}
+h2{font-size:1.3rem;line-height:1.3;margin:0 0 12px}
+h3{font-size:1.05rem;margin:28px 0 6px}
+p{margin:0 0 10px;max-width:75ch}
+ul,ol{margin:0 0 10px;padding-left:1.3em;max-width:75ch}
+li{margin-bottom:4px}
+section{margin-top:36px}
+.sous-titre{color:var(--doux)}
+.intro{display:grid;grid-template-columns:1.25fr 1fr;gap:32px;margin-top:20px;padding:22px 24px;background:var(--feuille);border:1px solid var(--trait);border-radius:6px}
+.intro h2{font-size:1.05rem;margin-bottom:8px}
+.formule{margin:14px 0 0;padding:10px 14px;background:var(--accent-pale);border-radius:4px;font-weight:600}
+
+table{width:100%;border-collapse:collapse;background:var(--feuille);font-variant-numeric:tabular-nums}
+th,td{padding:9px 10px;text-align:left;vertical-align:top;border-bottom:1px solid var(--trait)}
+thead th{font-size:.85rem;color:var(--doux);border-bottom:2px solid var(--trait-fort);vertical-align:bottom}
+.n{text-align:right;white-space:nowrap}
+.cadre{border:1px solid var(--trait);border-radius:6px;overflow:hidden;background:var(--feuille)}
+.defile{overflow-x:auto}
+
+/* journal */
+#journal td{font-size:.95rem}
+#journal .date,#journal .statut{white-space:nowrap}
+.num{display:inline-grid;place-items:center;width:30px;height:30px;margin:-3px 0;border:2px solid transparent;border-radius:50%;font-weight:600}
+tr.signalee .num{border-color:var(--rouge);color:var(--rouge)}
+tr.signalee td,tr.detail td{background:var(--rouge-pale)}
+tr.signalee td{border-bottom-color:transparent}
+.case{display:inline-flex;gap:8px;align-items:center;cursor:pointer;font-size:.9rem;min-height:28px}
+input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:var(--rouge);cursor:pointer;flex:none}
+.saisie{display:flex;flex-wrap:wrap;gap:14px;padding-left:40px}
+.champ{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--doux)}
+.champ.note{flex:1 1 320px}
+select,textarea,input[type=text]{font:inherit;font-size:1rem;color:var(--encre);background:#fff;border:1px solid var(--trait-fort);border-radius:4px;padding:8px 10px}
+select{min-height:42px;max-width:100%}
+textarea{width:100%;min-height:42px;resize:vertical;line-height:1.4}
+.effet{flex-basis:100%;font-size:.9rem;margin:0}
+.avis{font-weight:600}
+.avis.ok{color:var(--accent)} .avis.non{color:var(--rouge)} .avis.mi{color:var(--ambre)}
+:focus-visible{outline:3px solid #4b94c9;outline-offset:2px}
+
+button{font:inherit;font-weight:600;min-height:44px;padding:9px 18px;border-radius:4px;border:1px solid var(--accent);background:var(--feuille);color:var(--accent);cursor:pointer}
+button:hover{background:var(--accent-pale)}
+button.plein{background:var(--accent);color:#fff}
+button.plein:hover{background:#0f443c}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}
+tr.total td,tr.total th{font-weight:700;border-top:2px solid var(--trait-fort);border-bottom:0}
+tbody th{font-weight:400}
+
+.bilan{scroll-margin-bottom:70px;margin-top:18px;padding:18px 22px;background:var(--feuille);border:1px solid var(--trait);border-radius:6px}
+.bilan .score{font-size:1.3rem;font-weight:700;margin-bottom:6px}
+.code{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-top:16px}
+.erreur{color:var(--rouge);font-weight:600;margin:8px 0 0}
+#corrige{margin-top:24px;padding:26px;background:var(--feuille);border:1px solid var(--trait);border-radius:6px}
+#corrige table{margin:12px 0 4px}
+#corrige .ecriture{max-width:720px}
+
+.barre{position:sticky;bottom:0;background:var(--encre);color:#fff;font-variant-numeric:tabular-nums}
+.barre div{max-width:1180px;margin:0 auto;padding:10px 24px;display:flex;flex-wrap:wrap;gap:4px 28px}
+.barre b{white-space:nowrap}
+.court{display:none}
+
+@media (max-width:860px){
+  main{padding:22px 14px 36px}
+  h1{font-size:1.5rem}
+  .intro{grid-template-columns:1fr;gap:18px;padding:18px}
+  #journal thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #journal,#journal tbody{display:block}
+  #journal tr.ligne{display:grid;grid-template-columns:1fr 1fr 1fr;border-bottom:1px solid var(--trait-fort);padding:8px 4px}
+  #journal tr.ligne td{display:block;border:0;padding:5px 10px;text-align:left}
+  #journal tr.signalee{background:var(--rouge-pale);border-bottom:0}
+  #journal td.libelle,#journal td.coche{grid-column:1/-1}
+  #journal td[data-t]::before{content:attr(data-t);display:block;font-size:.8rem;color:var(--doux)}
+  #journal tr.detail,#journal tr.detail td{display:block}
+  #journal tr.detail{border-bottom:1px solid var(--trait-fort)}
+  .saisie{padding-left:0}
+  .champ{flex:1 1 100%}
+  #corrige{padding:18px 14px}
+  .barre div{padding:8px 14px;font-size:.85rem;gap:2px 16px}
+  .barre .large{display:none}
+  .barre .court{display:inline}
+  .barre div>span:first-child{flex-basis:100%}
+}
+@media print{
+  body{background:#fff;font-size:11pt}
+  main{padding:0;max-width:none}
+  .barre,.actions,.code{display:none!important}
+  tr,.bilan{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Contrôle d'un journal de 15 factures</h1>
+    <p class="sous-titre">Mobilis Bureau, novembre 2026. Exercice de comptabilité, entreprise et tiers fictifs.</p>
+    <div class="intro">
+      <div>
+        <h2>Contexte et hypothèses</h2>
+        <ul>
+          <li>Mobilis Bureau est une SARL de Seine-et-Marne qui vend du mobilier de bureau.</li>
+          <li>Elle est au régime réel normal, avec une déclaration de TVA mensuelle.</li>
+          <li>Toutes les opérations ont lieu en France métropolitaine.</li>
+          <li>Par simplification, la TVA est exigible ou déductible en novembre 2026.</li>
+          <li>Toute la TVA sur les achats valides et non doublonnés est déductible.</li>
+          <li>La numérotation des factures de vente (FV) est continue.</li>
+          <li>Les factures sont déjà comptabilisées telles qu'elles sont affichées.</li>
+        </ul>
+      </div>
+      <div>
+        <h2>Votre travail</h2>
+        <ol>
+          <li>Contrôlez chaque ligne : date, type, taux, calcul du TTC, statut.</li>
+          <li>Cochez les lignes qui présentent une anomalie et choisissez sa catégorie.</li>
+          <li>Notez la régularisation à effectuer.</li>
+          <li>Observez l'effet sur la TVA à décaisser, puis vérifiez votre saisie.</li>
+        </ol>
+        <p class="formule">TTC = HT × (1 + taux de TVA)</p>
+      </div>
+    </div>
+  </header>
+
+  <section aria-labelledby="t-journal">
+    <h2 id="t-journal">Journal des factures</h2>
+    <div class="cadre">
+      <table id="journal">
+        <thead><tr>
+          <th scope="col">N°</th><th scope="col">Date</th><th scope="col">Type</th><th scope="col">Libellé</th>
+          <th scope="col" class="n">Montant HT (€)</th><th scope="col" class="n">Taux de TVA</th><th scope="col" class="n">Montant TTC (€)</th>
+          <th scope="col">Statut</th><th scope="col">Contrôle</th>
+        </tr></thead>
+        <tbody id="lignes"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="t-synthese">
+    <h2 id="t-synthese">Synthèse de la TVA</h2>
+    <div class="cadre defile">
+      <table>
+        <thead><tr><th scope="col">Élément</th><th scope="col" class="n">Avant correction (€)</th><th scope="col" class="n">Selon votre saisie (€)</th><th scope="col" class="n">Écart (€)</th></tr></thead>
+        <tbody id="synthese"></tbody>
+      </table>
+    </div>
+    <p class="sous-titre" style="margin-top:10px">La colonne « Selon votre saisie » applique la correction liée à chaque catégorie choisie : TTC recalculé, taux remplacé, sens inversé ou doublon retiré. Les catégories « Date inexistante » et « Autre » ne modifient pas la TVA.</p>
+    <div class="actions">
+      <button type="button" class="plein" id="verifier">Vérifier ma saisie</button>
+      <button type="button" id="imprimer">Imprimer</button>
+      <button type="button" id="effacer">Tout effacer</button>
+    </div>
+    <div id="bilan" class="bilan" role="status" hidden></div>
+  </section>
+
+  <section aria-labelledby="t-formateur">
+    <h2 id="t-formateur">Espace formateur</h2>
+    <button type="button" id="basculer" aria-expanded="false" aria-controls="corrige">Afficher / masquer le corrigé</button>
+    <div id="zone-code" class="code" hidden>
+      <label class="champ">Code formateur
+        <input type="text" id="code" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      </label>
+      <button type="button" class="plein" id="valider">Valider</button>
+    </div>
+    <p id="erreur-code" class="erreur" role="alert" hidden>Code incorrect. Vérifiez la saisie et réessayez.</p>
+
+    <div id="corrige" hidden>
+      <h2>Corrigé</h2>
+      <p>Le journal contient cinq anomalies, aux lignes 6, 8, 10, 11 et 15. Une fois corrigées, la TVA à décaisser passe de 995,10 € à 1 692,10 €.</p>
+
+      <h3>Ligne 6 : erreur de calcul du TTC</h3>
+      <p>860,00 × 1,20 = 1 032,00 €, et non 1 023,00 €. Deux chiffres ont été inversés. L'écart de 9 € est divisible par 9, ce qui est typique de ce type d'erreur.</p>
+      <p><strong>Régularisation :</strong> consulter la facture FV-303. Si elle est juste, corriger la saisie. Si elle est fausse, émettre une facture rectificative.</p>
+      <div data-ecriture="411|Clients|9,00|;44571|TVA collectée||9,00"></div>
+
+      <h3>Ligne 8 : taux de TVA incohérent</h3>
+      <p>Le mobilier de bureau relève du taux normal de 20 %. La TVA attendue est de 360,00 € et le TTC de 2 160,00 €. Il manque 180,00 € de TVA collectée. Le TTC étant juste pour un taux de 10 %, un simple contrôle du calcul ne révèle pas l'erreur.</p>
+      <p><strong>Régularisation :</strong> si l'erreur figure sur la facture FV-304, émettre une facture rectificative, ou un avoir suivi d'une nouvelle facture, et réclamer le complément au client.</p>
+      <div data-ecriture="411|Clients|180,00|;44571|TVA collectée||180,00"></div>
+
+      <h3>Ligne 10 : vente enregistrée en achat</h3>
+      <p>Le libellé mentionne un client et le numéro FV-305 s'insère entre FV-304 et FV-306 : c'est une vente. La TVA déductible est majorée de 190,00 € et la TVA collectée minorée de 190,00 €, soit 380,00 € d'effet sur la TVA à décaisser.</p>
+      <p><strong>Régularisation :</strong> annuler l'écriture d'achat, puis enregistrer la vente.</p>
+      <div data-ecriture="401|Fournisseurs|1 140,00|;607|Achats de marchandises||950,00;44566|TVA déductible sur autres biens et services||190,00;411|Clients|1 140,00|;707|Ventes de marchandises||950,00;44571|TVA collectée||190,00"></div>
+      <p>La facture est notée « Payée » : vérifier sur le relevé bancaire que l'encaissement de 1 140,00 € a été porté au crédit du compte 411, et non saisi comme un paiement fournisseur.</p>
+
+      <h3>Ligne 11 : doublon probable de la ligne 5</h3>
+      <p>Le fournisseur, le numéro de facture (TV-0932), l'objet et les montants sont identiques. Seuls la date et le statut changent. Le risque est de payer deux fois 768,00 € et de déduire deux fois 128,00 € de TVA.</p>
+      <p><strong>Régularisation :</strong> bloquer le paiement et comparer les pièces, avec au besoin un relevé de compte du fournisseur. Si le doublon est confirmé, annuler la seconde écriture.</p>
+      <div data-ecriture="401|Fournisseurs|768,00|;624|Transports de biens et transports collectifs du personnel||640,00;44566|TVA déductible sur autres biens et services||128,00"></div>
+
+      <h3>Ligne 15 : date inexistante</h3>
+      <p>Novembre compte 30 jours. La date détermine la période de rattachement de la charge et l'échéance de paiement.</p>
+      <p><strong>Régularisation :</strong> relever la date sur la facture NC-556, sans la deviner. Si l'erreur vient du fournisseur, demander une facture rectificative. Les montants étant justes, aucune écriture ne change si la facture est bien de novembre, hypothèse retenue ici.</p>
+
+      <h3>Faux pièges : lignes correctes</h3>
+      <ul>
+        <li><strong>Ligne 3 :</strong> le taux de 5,5 % est normal pour des livres.</li>
+        <li><strong>Ligne 9 :</strong> le taux de 10 % est normal pour un repas sur place sans alcool. La TVA est déductible si la dépense est engagée dans l'intérêt de l'entreprise et justifiée par une facture.</li>
+        <li><strong>Lignes 4, 7 et 12 :</strong> le statut « En attente » n'est pas une anomalie en soi. Il faut seulement suivre l'échéance.</li>
+      </ul>
+
+      <h3>Totaux avant et après corrections</h3>
+      <div class="defile"><table>
+        <thead><tr><th scope="col">Élément</th><th scope="col" class="n">Avant (€)</th><th scope="col" class="n">Après (€)</th><th scope="col" class="n">Écart (€)</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Ventes HT</th><td class="n">11 360,00</td><td class="n">12 310,00</td><td class="n">+950,00</td></tr>
+          <tr><th scope="row">Achats HT</th><td class="n">5 630,00</td><td class="n">4 040,00</td><td class="n">−1 590,00</td></tr>
+          <tr><th scope="row">TVA collectée</th><td class="n">2 083,00</td><td class="n">2 462,00</td><td class="n">+379,00</td></tr>
+          <tr><th scope="row">TVA déductible</th><td class="n">1 087,90</td><td class="n">769,90</td><td class="n">−318,00</td></tr>
+          <tr class="total"><th scope="row">TVA à décaisser</th><td class="n">995,10</td><td class="n">1 692,10</td><td class="n">+697,00</td></tr>
+        </tbody>
+      </table></div>
+      <p>Contrôle de l'écart : 9 (ligne 6) + 180 (ligne 8) + 380 (ligne 10) + 128 (ligne 11) = 697 €.</p>
+    </div>
+  </section>
+</main>
+<div class="barre"><div>
+  <span>TVA à décaisser</span>
+  <span>Avant<span class="large"> correction</span> : <b id="b-avant"></b></span>
+  <span><span class="large">Selon votre saisie</span><span class="court">Votre saisie</span> : <b id="b-apres"></b></span>
+  <span class="large">Lignes signalées : <b id="b-nb"></b></span>
+</div></div>
+
+<script>
+"use strict";
+/* ===== Réglage formateur =====
+   Code demandé pour ouvrir le corrigé. Mettre "" pour supprimer le code. */
+const CODE_FORMATEUR = "COMPTA2026";
+
+/* Montants en centimes, taux en pour mille */
+const FACTURES = [
+  [1,"02/11/2026","Achat","Fournitures de bureau, Papeterie Belval, fact. PB-4471",48000,200,57600,"Payée"],
+  [2,"03/11/2026","Vente","5 bureaux réglables, client Cabinet Orme, fact. FV-301",320000,200,384000,"Payée"],
+  [3,"04/11/2026","Achat","Livres professionnels, Librairie Sirius, fact. LS-208",18000,55,18990,"Payée"],
+  [4,"06/11/2026","Vente","4 armoires métalliques, client Garage Tillac, fact. FV-302",125000,200,150000,"En attente"],
+  [5,"09/11/2026","Achat","Transport de marchandises, Transports Velmar, fact. TV-0932",64000,200,76800,"Payée"],
+  [6,"10/11/2026","Vente","8 lampes de bureau, client Agence Roseau, fact. FV-303",86000,200,102300,"En attente"],
+  [7,"12/11/2026","Achat","20 chaises à revendre, fournisseur Nordal, fact. ND-7715",240000,200,288000,"En attente"],
+  [8,"13/11/2026","Vente","10 fauteuils ergonomiques, client Cabinet Orme, fact. FV-304",180000,100,198000,"En attente"],
+  [9,"16/11/2026","Achat","Repas d'affaires sur place, sans alcool, Restaurant Le Tilleul, fact. 1187",12000,100,13200,"Payée"],
+  [10,"17/11/2026","Achat","2 tables de réunion, client Studio Kern, fact. FV-305",95000,200,114000,"Payée"],
+  [11,"19/11/2026","Achat","Transport de marchandises, Transports Velmar, fact. TV-0932",64000,200,76800,"En attente"],
+  [12,"20/11/2026","Vente","Mobilier d'accueil, client Hôtel des Rives, fact. FV-306",275000,200,330000,"En attente"],
+  [13,"24/11/2026","Achat","Abonnement téléphone et internet, Opérateur Linéa, fact. 88213",7500,200,9000,"Payée"],
+  [14,"26/11/2026","Vente","3 bureaux droits, client Garage Tillac, fact. FV-307",150000,200,180000,"Payée"],
+  [15,"31/11/2026","Achat","Nettoyage des locaux, société NetClair, fact. NC-556",14500,200,17400,"En attente"]
+].map(([n,date,type,lib,ht,taux,ttc,statut])=>({n,date,type,lib,ht,taux,ttc,statut}));
+
+const CATEGORIES = {calcul:"Erreur de calcul TTC",taux:"Taux de TVA incohérent",sens:"Sens Vente/Achat inversé",doublon:"Doublon probable",date:"Date inexistante",autre:"Autre"};
+const ATTENDU = {6:"calcul",8:"taux",10:"sens",11:"doublon",15:"date"};
+const TAUX = [200,100,55,21];
+const CLE = "mobilis-bureau-controle-v1";
+
+const $ = id => document.getElementById(id);
+const euros = c => (c/100).toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2});
+const ecart = c => (c>0?"+":c<0?"−":"")+euros(Math.abs(c));
+const pct = t => (t/10).toLocaleString("fr-FR")+" %";
+
+/* ===== Saisie, conservée dans ce navigateur quand c'est possible ===== */
+const vide = () => ({coche:false,cat:"",taux:"",note:""});
+let saisie = {};
+try{ saisie = JSON.parse(localStorage.getItem(CLE)) || {}; }catch(e){}
+FACTURES.forEach(f=>{ saisie[f.n] = Object.assign(vide(),saisie[f.n]); });
+const garder = () => { try{ localStorage.setItem(CLE,JSON.stringify(saisie)); }catch(e){} };
+
+/* ===== Calcul de la TVA ===== */
+function tvaLigne(f,s){
+  let type=f.type, tva=f.ttc-f.ht;
+  if(s && s.coche){
+    if(s.cat==="calcul") tva=Math.round(f.ht*f.taux/1000);
+    if(s.cat==="taux" && s.taux) tva=Math.round(f.ht*Number(s.taux)/1000);
+    if(s.cat==="sens") type = type==="Vente"?"Achat":"Vente";
+    if(s.cat==="doublon") tva=0;
+  }
+  return type==="Vente" ? {col:tva,ded:0} : {col:0,ded:tva};
+}
+function totaux(avecSaisie){
+  const t={col:0,ded:0};
+  FACTURES.forEach(f=>{ const l=tvaLigne(f,avecSaisie&&saisie[f.n]); t.col+=l.col; t.ded+=l.ded; });
+  t.net=t.col-t.ded;
+  return t;
+}
+
+/* ===== Affichage du journal ===== */
+const options = (liste,choix,invite) => `<option value="">${invite}</option>`+liste.map(([v,l])=>`<option value="${v}"${String(v)===String(choix)?" selected":""}>${l}</option>`).join("");
+function construire(){
+  $("lignes").innerHTML = FACTURES.map(f=>{
+    const s=saisie[f.n];
+    return `<tr class="ligne" id="l${f.n}">
+      <td data-t="N°"><span class="num">${f.n}</span></td>
+      <td class="date" data-t="Date">${f.date}</td>
+      <td data-t="Type">${f.type}</td>
+      <td class="libelle" data-t="Libellé">${f.lib}</td>
+      <td class="n" data-t="HT (€)">${euros(f.ht)}</td>
+      <td class="n" data-t="Taux">${pct(f.taux)}</td>
+      <td class="n" data-t="TTC (€)">${euros(f.ttc)}</td>
+      <td class="statut" data-t="Statut">${f.statut}</td>
+      <td class="coche"><label class="case"><input type="checkbox" data-n="${f.n}" data-c="coche" aria-label="Anomalie détectée, ligne ${f.n}"${s.coche?" checked":""}><span>Anomalie détectée</span></label></td>
+    </tr>
+    <tr class="detail" id="d${f.n}" hidden><td colspan="9"><div class="saisie">
+      <label class="champ">Catégorie d'anomalie<select data-n="${f.n}" data-c="cat">${options(Object.entries(CATEGORIES),s.cat,"Choisir une catégorie")}</select></label>
+      <label class="champ" id="t${f.n}" hidden>Taux corrigé<select data-n="${f.n}" data-c="taux">${options(TAUX.map(t=>[t,pct(t)]),s.taux,"Choisir un taux")}</select></label>
+      <label class="champ note">Note ou régularisation<textarea rows="1" data-n="${f.n}" data-c="note"></textarea></label>
+      <p class="effet" id="e${f.n}"></p>
+    </div></td></tr>`;
+  }).join("");
+  document.querySelectorAll("textarea").forEach(t=>{ t.value=saisie[t.dataset.n].note; });
+}
+const ajuster = t => { t.style.height="auto"; if(t.scrollHeight) t.style.height=t.scrollHeight+2+"px"; };
+
+function actualiser(){
+  const av=totaux(false), ap=totaux(true);
+  FACTURES.forEach(f=>{
+    const s=saisie[f.n];
+    $("l"+f.n).classList.toggle("signalee",s.coche);
+    $("d"+f.n).hidden=!s.coche;
+    $("t"+f.n).hidden=s.cat!=="taux";
+    const a=tvaLigne(f), b=tvaLigne(f,s), d=(b.col-b.ded)-(a.col-a.ded);
+    $("e"+f.n).textContent = !s.cat ? "Choisissez une catégorie pour voir l'effet sur la TVA."
+      : s.cat==="taux"&&!s.taux ? "Choisissez le taux corrigé pour voir l'effet sur la TVA."
+      : "Effet sur la TVA à décaisser : "+(d?ecart(d)+" €":"aucun");
+  });
+  $("synthese").innerHTML=[["TVA collectée","col"],["TVA déductible","ded"],["TVA à décaisser","net"]].map(([l,k])=>
+    `<tr${k==="net"?' class="total"':""}><th scope="row">${l}</th><td class="n">${euros(av[k])}</td><td class="n">${euros(ap[k])}</td><td class="n">${ecart(ap[k]-av[k])}</td></tr>`).join("");
+  $("b-avant").textContent=euros(av.net)+" €";
+  $("b-apres").textContent=euros(ap.net)+" €";
+  $("b-nb").textContent=FACTURES.filter(f=>saisie[f.n].coche).length;
+  document.querySelectorAll("tr.detail:not([hidden]) textarea").forEach(ajuster);
+}
+
+function surSaisie(e){
+  const {n,c}=e.target.dataset;
+  if(!n) return;
+  saisie[n][c] = c==="coche" ? e.target.checked : e.target.value;
+  garder();
+  if(c==="note"){ ajuster(e.target); return; }
+  $("bilan").hidden=true;            // le bilan affiché n'est plus à jour
+  actualiser();
+}
+$("lignes").addEventListener("input",surSaisie);
+
+/* ===== Vérification ===== */
+function verifier(){
+  let justes=0; const reperees=[], aTort=[];
+  actualiser();
+  FACTURES.forEach(f=>{
+    const s=saisie[f.n], bon=ATTENDU[f.n];
+    if(!s.coche) return;
+    let cl, msg;
+    if(bon){
+      reperees.push(f.n);
+      if(s.cat!==bon){ cl="mi"; msg="Anomalie bien repérée, mais la catégorie est "+(s.cat?"à revoir.":"à préciser."); }
+      else if(bon==="taux"&&s.taux!=="200"){ cl="mi"; msg="Bonne catégorie, mais le taux corrigé est "+(s.taux?"à revoir.":"à préciser."); }
+      else { cl="ok"; msg="Correct."; justes++; }
+    }else if(f.n===5&&s.cat==="doublon"){
+      cl="mi"; msg="Le doublon existe, mais cette ligne est l'original : signalez plutôt la seconde facture.";
+    }else{ cl="non"; msg="Pas d'anomalie attendue sur cette ligne."; aTort.push(f.n); }
+    const p=$("e"+f.n), m=document.createElement("span");
+    m.className="avis "+cl; m.textContent=" "+msg; p.append(m);
+  });
+  const manque=5-reperees.length, pl=(n,s,p)=>n>1?p:s;
+  const infos=[`${reperees.length} ${pl(reperees.length,"ligne en anomalie repérée","lignes en anomalie repérées")} sur 5.`];
+  if(manque) infos.push(`Il reste ${manque} ${pl(manque,"anomalie","anomalies")} à trouver.`);
+  if(aTort.length) infos.push(`${pl(aTort.length,"Ligne signalée","Lignes signalées")} à tort : ${aTort.join(", ")}.`);
+  const net=totaux(true).net;
+  infos.push(net===169210 ? "Votre TVA à décaisser est juste." : "Votre TVA à décaisser n'est pas encore celle attendue.");
+  const tout = justes===5&&!aTort.length&&net===169210;
+  $("bilan").innerHTML=`<p class="score">${justes} ${pl(justes,"anomalie correcte","anomalies correctes")} sur 5</p><ul>${infos.map(i=>`<li>${i}</li>`).join("")}</ul><p>${tout?"Toutes les anomalies sont identifiées. Vos notes de régularisation restent à comparer avec le corrigé.":"Le détail est affiché sous chaque ligne signalée du journal."}</p>`;
+  $("bilan").hidden=false;
+  $("bilan").scrollIntoView({block:"nearest"});
+}
+$("verifier").addEventListener("click",verifier);
+$("imprimer").addEventListener("click",()=>window.print());
+
+/* Effacement en deux clics */
+let attente;
+const annuler=()=>{ clearTimeout(attente); attente=null; $("effacer").textContent="Tout effacer"; };
+$("effacer").addEventListener("click",()=>{
+  if(!attente){ $("effacer").textContent="Confirmer l'effacement"; attente=setTimeout(annuler,5000); return; }
+  annuler();
+  FACTURES.forEach(f=>{ saisie[f.n]=vide(); });
+  garder(); construire(); $("bilan").hidden=true; actualiser();
+});
+
+/* ===== Corrigé ===== */
+let ouvert = !CODE_FORMATEUR;
+function montrer(v){ $("corrige").hidden=!v; $("basculer").setAttribute("aria-expanded",v); }
+$("basculer").addEventListener("click",()=>{
+  if(ouvert){ montrer($("corrige").hidden); return; }
+  $("zone-code").hidden=!$("zone-code").hidden;
+  $("erreur-code").hidden=true;
+  if(!$("zone-code").hidden) $("code").focus();
+});
+function valider(){
+  ouvert = $("code").value.trim().toUpperCase()===CODE_FORMATEUR.toUpperCase();
+  $("erreur-code").hidden=ouvert;
+  if(ouvert){ $("zone-code").hidden=true; $("code").value=""; montrer(true); $("basculer").focus(); }
+}
+$("valider").addEventListener("click",valider);
+$("code").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); valider(); } });
+document.querySelectorAll("[data-ecriture]").forEach(d=>{
+  d.className="defile ecriture";
+  d.innerHTML='<table><thead><tr><th scope="col">Compte</th><th scope="col">Intitulé</th><th scope="col" class="n">Débit (€)</th><th scope="col" class="n">Crédit (€)</th></tr></thead><tbody>'+
+    d.dataset.ecriture.split(";").map(l=>{ const [c,i,db,cr]=l.split("|"); return `<tr><td>${c}</td><td>${i}</td><td class="n">${db}</td><td class="n">${cr}</td></tr>`; }).join("")+"</tbody></table>";
+});
+
+construire();
+actualiser();
+</script>
+</body>
+</html>
